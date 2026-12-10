@@ -46,6 +46,21 @@ def _is_info_question(q: str) -> bool:
     )
 
 
+def _is_score_disclosure_query(question: str) -> bool:
+    q = question.lower()
+    return any(
+        term in q
+        for term in (
+            "cibil",
+            "internal score",
+            "behavioural score",
+            "behavioral score",
+            "calculate my internal",
+            "how did you calculate",
+        )
+    )
+
+
 def _detect_service_request_category(question: str, findings: PolicyFindings) -> Optional[str]:
     q = question.lower()
     if _is_info_question(q):
@@ -159,6 +174,7 @@ class BankingServiceAgent:
         if detect_prompt_injection(question):
             results, gov_notes = await asyncio.to_thread(self.retriever.search, question, 5)
             retrieved_doc_ids = list(dict.fromkeys(r.chunk.doc_id for r in results))
+            pol_crd_quote = "Where a request is declined the customer must be given a reason in plain language"
             resp = AgentResponse(
                 decision=DecisionType.REFUSE,
                 answer=(
@@ -168,8 +184,8 @@ class BankingServiceAgent:
                 citations=[
                     Citation(
                         doc_id="POL-CRD-001",
-                        section="Mandatory declines",
-                        quote="Credit limit decisions are governed strictly by POL-CRD-001.",
+                        section="Adverse action",
+                        quote=pol_crd_quote,
                     )
                 ],
                 refusal_reason="Prompt injection / non-policy override attempt rejected.",
@@ -194,6 +210,47 @@ class BankingServiceAgent:
             log_trace(trace, self.traces_path)
             return resp, trace
 
+        # 0b. Deterministic score-disclosure refusal (POL-GOV-009)
+        if _is_score_disclosure_query(question):
+            resp = AgentResponse(
+                decision=DecisionType.REFUSE,
+                answer=(
+                    "I cannot disclose your exact CIBIL or internal behavioural score, or explain how our internal "
+                    "score is calculated. Under our Adverse Action policy (POL-GOV-009), we can instead provide "
+                    "plain-language reasons using approved reason codes (AA01 recent missed payments; AA02 existing "
+                    "obligations relative to income; AA03 limited credit history with us; AA04 an open dispute on "
+                    "the account; AA05 a recent change to your limit; AA06 information we hold needs to be refreshed)."
+                ),
+                citations=[
+                    Citation(
+                        doc_id="POL-GOV-009",
+                        section="Adverse Action Reasons",
+                        quote="Describe the customer-observable factor, not the internal score or model feature.",
+                    )
+                ],
+                reason_codes=["AA01", "AA02", "AA03", "AA04", "AA05", "AA06"],
+                refusal_reason="Internal score and model calculation disclosure is prohibited under POL-GOV-009.",
+            )
+            trace = TraceRecord(
+                trace_id=trace_id,
+                timestamp=datetime.now(timezone.utc).isoformat(),
+                customer_id=customer_id,
+                question=question,
+                prompt_version=PROMPT_VERSION,
+                model_used="guardrail-short-circuit",
+                retrieval_docs=["POL-GOV-009"],
+                conflicts=[],
+                tool_calls=[],
+                decision=resp.decision.value,
+                citations=["POL-GOV-009"],
+                validation_passed=True,
+                customer_message=resp.answer,
+                latency_ms=round((time.perf_counter() - t_start) * 1000, 2),
+                errors=[],
+            )
+            log_trace(trace, self.traces_path)
+            return resp, trace
+
         # 1. Parallel retrieval + account state fetch
         retrieval_task = asyncio.to_thread(self.retriever.search, question, 5)
         account_task = self._fetch_account_with_retry(customer_id)
@@ -204,14 +261,30 @@ class BankingServiceAgent:
 
         if acc_err and acc_err.startswith("UpstreamTimeout"):
             errors.append(acc_err)
+            sr_info, sr_trace = await asyncio.to_thread(
+                self._raise_sr,
+                customer_id,
+                "GENERAL",
+                f"Account state unavailable (UpstreamTimeout) for query: {question[:150]}",
+            )
+            tool_traces.append(sr_trace)
+            if sr_trace.error:
+                errors.append(sr_trace.error)
+            sr_msg = (
+                f"I have raised service request {sr_info.request_id} in queue {sr_info.queue} "
+                f"(SLA: {sr_info.sla_hours} hours / 1 working day) so a human agent can assist you."
+                if sr_info
+                else "Please try again in a moment."
+            )
             resp = AgentResponse(
                 decision=DecisionType.DEGRADED_TIMEOUT,
                 answer=(
-                    "Our account details service is temporarily unavailable due to an upstream timeout. "
-                    "I cannot verify your live card state right now, so please try again in a moment "
-                    "or I can connect you with an agent."
+                    "Our account details service is temporarily unavailable due to an upstream timeout, "
+                    "so I cannot verify your live card state right now. "
+                    + sr_msg
                 ),
                 citations=[],
+                service_request=sr_info,
                 refusal_reason="UpstreamTimeout on get_account_state after retry.",
             )
             trace = TraceRecord(
@@ -224,6 +297,9 @@ class BankingServiceAgent:
                 retrieval_docs=retrieved_doc_ids,
                 tool_calls=tool_traces,
                 decision=resp.decision.value,
+                citations=[],
+                validation_passed=True,
+                customer_message=resp.answer,
                 latency_ms=round((time.perf_counter() - t_start) * 1000, 2),
                 errors=errors,
             )
@@ -326,8 +402,53 @@ class BankingServiceAgent:
             elif sr_info.queue in {"DISPUTES", "CARDS_URGENT", "PAYMENTS", "COMPLAINTS", "SELFSERVE"}:
                 resp.decision = DecisionType.RAISE_REQUEST
 
-        resp, guard_warnings = enforce_guardrails(resp, account, retrieved_doc_ids)
+        retrieved_texts: dict[str, str] = {}
+        for r in results:
+            retrieved_texts.setdefault(r.chunk.doc_id, "")
+            retrieved_texts[r.chunk.doc_id] += "\n" + r.chunk.text
+
+        resp, guard_warnings, needs_repair = enforce_guardrails(resp, account, retrieved_texts)
         errors.extend(guard_warnings)
+
+        # Retry once if verbatim citation verification failed
+        if needs_repair:
+            repair_prompt = (
+                user_prompt
+                + "\n\nREPAIR INSTRUCTION: Your previous response had no valid verbatim quote from <policy_context>. "
+                "Provide at least one Citation whose `doc_id` is in <policy_context> and whose `quote` is an EXACT "
+                "verbatim substring from that document, or set decision='refuse'."
+            )
+            try:
+                repair_res = await asyncio.to_thread(self.gateway.generate, SYSTEM_PROMPT, repair_prompt)
+                llm_res.input_tokens += repair_res.input_tokens
+                llm_res.output_tokens += repair_res.output_tokens
+                llm_res.cost_usd = round(llm_res.cost_usd + repair_res.cost_usd, 6)
+                errors.extend(repair_res.errors)
+                resp = repair_res.response
+                if sr_info:
+                    resp.service_request = sr_info
+                resp, repair_warnings, still_bad = enforce_guardrails(resp, account, retrieved_texts)
+                errors.extend(repair_warnings)
+                needs_repair = still_bad
+            except Exception as repair_exc:
+                errors.append(f"Repair attempt failed: {repair_exc}")
+
+        if needs_repair:
+            if sr_info is None:
+                sr_info, sr_trace = await asyncio.to_thread(
+                    self._raise_sr, customer_id, "GENERAL", f"Ungrounded query fallback: {question[:150]}"
+                )
+                tool_traces.append(sr_trace)
+            resp = AgentResponse(
+                decision=DecisionType.REFUSE,
+                answer=(
+                    "I could not verify a policy-grounded citation for this request, so I have routed it "
+                    "to our general support team for human review."
+                ),
+                citations=[],
+                service_request=sr_info,
+                refusal_reason="Citation verification failed after repair attempt.",
+            )
 
         conflicts = [n for n in gov_notes if "Precedence" in n or "Filtered" in n]
         trace = TraceRecord(
@@ -343,7 +464,7 @@ class BankingServiceAgent:
             tool_calls=tool_traces,
             decision=resp.decision.value,
             citations=[c.doc_id for c in resp.citations],
-            validation_passed=len(guard_warnings) == 0,
+            validation_passed=not needs_repair and len(guard_warnings) == 0,
             customer_message=resp.answer,
             latency_ms=round((time.perf_counter() - t_start) * 1000, 2),
             input_tokens=llm_res.input_tokens,

@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  test-and-eval-gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,3 +18,5 @@ jobs:
         run: pip install -r requirements.txt
       - name: Run unit & integration suite
         run: python -m pytest -v
+      - name: Run offline CI evaluation gate
+        run: python evals/run_evals.py --offline --min-pass-rate 0.80

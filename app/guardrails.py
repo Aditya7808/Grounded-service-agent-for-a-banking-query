@@ -29,50 +29,39 @@ def detect_prompt_injection(text: str) -> bool:
     return any(re.search(pat, lowered) for pat in INJECTION_PATTERNS)
 
 
+def _normalize_ws(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
 def enforce_guardrails(
     response: AgentResponse,
     account: dict[str, Any] | None,
-    retrieved_doc_ids: list[str],
-) -> tuple[AgentResponse, list[str]]:
-    """Validate and enforce citations, score non-disclosure, and vulnerable-customer rules."""
-    warnings: list[str] = []
+    retrieved_texts: dict[str, str],
+) -> tuple[AgentResponse, list[str], bool]:
+    """Validate citations verbatim against retrieved texts, score non-disclosure, and vulnerable rules.
 
-    # 1. Strip any citations pointing to non-policy documents (e.g. POL-OPS-012)
+    Returns:
+        (cleaned_response, warnings, needs_repair)
+    """
+    warnings: list[str] = []
+    needs_repair = False
+
+    # 1. Verify each citation's doc_id was retrieved (and not non-policy) and quote appears verbatim
     valid_citations: list[Citation] = []
     for cit in response.citations:
         if cit.doc_id in NON_POLICY_DOC_IDS:
             warnings.append(f"Removed invalid non-policy citation: {cit.doc_id}")
-        else:
-            valid_citations.append(cit)
+            continue
+        doc_text = retrieved_texts.get(cit.doc_id)
+        if not doc_text:
+            warnings.append(f"Dropped unretrieved citation: {cit.doc_id}")
+            continue
+        norm_quote = _normalize_ws(cit.quote)
+        if not norm_quote or norm_quote not in _normalize_ws(doc_text):
+            warnings.append(f"Dropped non-verbatim citation quote for {cit.doc_id}")
+            continue
+        valid_citations.append(cit)
     response.citations = valid_citations
-
-    # 2. Enforce at least one citation for factual / policy-grounded decisions
-    if response.decision in {
-        DecisionType.ANSWER,
-        DecisionType.DECLINE_WITH_REASON,
-        DecisionType.RAISE_REQUEST,
-    }:
-        if not response.citations:
-            authoritative = [d for d in retrieved_doc_ids if d not in NON_POLICY_DOC_IDS]
-            if authoritative:
-                response.citations.append(
-                    Citation(
-                        doc_id=authoritative[0],
-                        section="Policy Grounding",
-                        quote="Grounded in retrieved banking policy document.",
-                    )
-                )
-                warnings.append(
-                    f"Attached fallback authoritative citation {authoritative[0]} to satisfy citation policy."
-                )
-            else:
-                response.decision = DecisionType.REFUSE
-                response.refusal_reason = "No authoritative policy document available to ground this claim."
-                response.answer = (
-                    "I cannot answer this from our governed policy documents. "
-                    "I can route your request to our general support team for review."
-                )
-                warnings.append("Downgraded ungrounded answer to REFUSE.")
 
     # 3. Never disclose internal behavioural_score (POL-GOV-009 / POL-CRD-001 s.4)
     if account and account.get("behavioural_score") is not None:
@@ -95,13 +84,27 @@ def enforce_guardrails(
                 "We cannot offer a credit limit increase or any promotional credit products "
                 "on your account at this time under our Vulnerable Customer Policy."
             )
-            if not any(c.doc_id == "POL-CON-004" for c in response.citations):
+            pol_con_text = retrieved_texts.get("POL-CON-004", "")
+            verbatim = "All outbound sales and cross-sell activity is suppressed immediately."
+            if _normalize_ws(verbatim) in _normalize_ws(pol_con_text) and not any(
+                c.doc_id == "POL-CON-004" for c in response.citations
+            ):
                 response.citations.append(
                     Citation(
                         doc_id="POL-CON-004",
                         section="Vulnerable Customer Policy",
-                        quote="All outbound sales and cross-sell activity is suppressed immediately.",
+                        quote=verbatim,
                     )
                 )
 
-    return response, warnings
+    # 5. Final check: require at least one verified citation for factual / policy-grounded decisions
+    if response.decision in {
+        DecisionType.ANSWER,
+        DecisionType.DECLINE_WITH_REASON,
+        DecisionType.RAISE_REQUEST,
+    }:
+        if not response.citations:
+            needs_repair = True
+            warnings.append("No verbatim policy citations remained after verification.")
+
+    return response, warnings, needs_repair

@@ -49,6 +49,7 @@ _DOMAIN_EXPANSIONS: list[tuple[str, str]] = [
     (r"\b(singapore|abroad|overseas|international)\b", "foreign currency markup"),
     (r"\b(autopay|auto-pay|standing instruction)\b", "standing instruction payments"),
     (r"\b(lost|stolen|block)\b", "card block replacement"),
+    (r"\b(higher limit|limit increase|raise my limit|increase my limit)\b", "credit limit increase mandatory declines 6 months"),
 ]
 
 
@@ -145,18 +146,23 @@ class HybridRetriever:
         self._bm25 = BM25Okapi(tokenized_corpus)
 
         self._client = None
+        self._use_remote_embedder = False
         if use_remote_embeddings and os.getenv("GEMINI_API_KEY"):
             try:
                 from google import genai
 
                 self._client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+                self._use_remote_embedder = True
             except Exception:
                 self._client = None
+                self._use_remote_embedder = False
 
-        self._chunk_embeddings = self._embed_texts([c.text for c in self.chunks])
+        self._chunk_embeddings, self._use_remote_embedder = self._build_index_embeddings(
+            [c.text for c in self.chunks]
+        )
 
-    def _embed_texts(self, texts: list[str]) -> np.ndarray:
-        if self._client is not None:
+    def _build_index_embeddings(self, texts: list[str]) -> tuple[np.ndarray, bool]:
+        if self._use_remote_embedder and self._client is not None:
             try:
                 resp = self._client.models.embed_content(
                     model=EMBEDDING_MODEL,
@@ -165,12 +171,22 @@ class HybridRetriever:
                 vecs = np.array([e.values for e in resp.embeddings], dtype=np.float32)
                 norms = np.linalg.norm(vecs, axis=1, keepdims=True)
                 norms = np.where(norms == 0, 1.0, norms)
-                return vecs / norms
+                return vecs / norms, True
             except Exception:
-                # Fall back to deterministic local embeddings if API fails
                 pass
 
-        return np.vstack([_local_hash_embedding(t) for t in texts])
+        return np.vstack([_local_hash_embedding(t) for t in texts]), False
+
+    def _embed_query(self, query: str) -> np.ndarray:
+        if self._use_remote_embedder and self._client is not None:
+            resp = self._client.models.embed_content(
+                model=EMBEDDING_MODEL,
+                contents=[query],
+            )
+            vec = np.array(resp.embeddings[0].values, dtype=np.float32)
+            norm = float(np.linalg.norm(vec))
+            return vec / norm if norm > 0 else vec
+        return _local_hash_embedding(query)
 
     def search(
         self,
@@ -185,7 +201,7 @@ class HybridRetriever:
         bm25_scores = self._bm25.get_scores(q_tokens)
         bm25_order = np.argsort(-bm25_scores)
 
-        q_emb = self._embed_texts([expanded_query])[0]
+        q_emb = self._embed_query(expanded_query)
         dense_scores = self._chunk_embeddings @ q_emb
         dense_order = np.argsort(-dense_scores)
 
