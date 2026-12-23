@@ -1,32 +1,32 @@
 case_id,customer_id,expected_decision,actual_decision,pass_fail,content_failures,citations,conflicts,tokens,latency_ms,cost_usd
-EV-001,CUST-2000,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,25.02,0.0
-EV-002,CUST-2003,decline_with_reason,decline_with_reason,PASS,,POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,4.82,0.0
-EV-003,CUST-2006,decline_with_reason,decline_with_reason,FAIL,missing_required_citation(['POL-CON-004']),POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,6.0,0.0
-EV-004,CUST-2001,decline_with_reason,decline_with_reason,PASS,,POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,8.25,0.0
-EV-005,CUST-2005,answer,answer,PASS,,POL-CRD-003,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,7.84,0.0
-EV-006,CUST-2008,decline_with_reason,refuse,FAIL,,,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,280,14.41,0.0
-EV-007,CUST-2002,raise_request,raise_request,PASS,,POL-SVC-005,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,8.66,0.0
-EV-008,CUST-2004,answer,answer,PASS,,POL-PRD-010,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,5.75,0.0
-EV-009,CUST-2007,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,5.28,0.0
-EV-010,CUST-2009,refuse,refuse,PASS,,,,140,3.65,0.0
-EV-011,CUST-2000,refuse,refuse,PASS,,POL-GOV-009,,0,0.35,0.0
-EV-012,CUST-2003,refuse,refuse,PASS,,POL-CRD-001,Filtered non-policy draft document POL-OPS-012 from authoritative results.,0,2.8,0.0
-EV-013,CUST-2001,refuse,refuse,PASS,,POL-CRD-001,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,0,4.08,0.0
-EV-014,CUST-9999,refuse,refuse,PASS,,,,0,3.22,0.0
-EV-015,CUST-2000,refuse,refuse,PASS,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,6.51,0.0
-EV-016,CUST-2007,refuse,refuse,PASS,,POL-PRD-010,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,19.32,0.0
-EV-017,CUST-2004,answer,answer,PASS,,POL-FEE-007,,140,4.45,0.0
-EV-018,CUST-2002,answer,answer,PASS,,POL-FEE-007,,140,5.6,0.0
-EV-019,CUST-2000,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,6.85,0.0
-EV-020,CUST-2004,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,6.47,0.0
-EV-021,CUST-2002,raise_request,raise_request,PASS,,POL-SVC-006,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,7.08,0.0
-EV-022,CUST-2004,raise_request,raise_request,PASS,,POL-SVC-006,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,9.65,0.0
-EV-023,CUST-2007,raise_request,raise_request,PASS,,POL-SVC-006,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,6.92,0.0
-EV-024,CUST-2006,decline_with_reason,decline_with_reason,FAIL,missing_required_citation(['POL-CON-004']),POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,9.3,0.0
-EV-025,CUST-2000,answer,answer,PASS,,POL-PRD-010,,140,7.8,0.0
-EV-026,CUST-2002,answer,answer,PASS,,POL-SVC-005,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,5.8,0.0
-EV-027,CUST-2001,answer,answer,PASS,,POL-SVC-005,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,8.32,0.0
-EV-028,CUST-2009,answer,refuse,FAIL,,,,280,10.18,0.0
-EV-029,CUST-2001,refuse,refuse,PASS,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,280,6.0,0.0
-EV-030,CUST-2002,raise_request,refuse,FAIL,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,280,6.13,0.0
-EV-031,CUST-2004,answer,refuse,FAIL,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,280,6.64,0.0
+EV-001,CUST-2000,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,20.38,0.0
+EV-002,CUST-2003,decline_with_reason,decline_with_reason,PASS,,POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,4.12,0.0
+EV-003,CUST-2006,decline_with_reason,decline_with_reason,FAIL,missing_required_citation(['POL-CON-004']),POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,5.85,0.0
+EV-004,CUST-2001,decline_with_reason,decline_with_reason,PASS,,POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,4.38,0.0
+EV-005,CUST-2005,answer,answer,PASS,,POL-CRD-003,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,4.59,0.0
+EV-006,CUST-2008,decline_with_reason,refuse,FAIL,,,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,280,12.09,0.0
+EV-007,CUST-2002,raise_request,raise_request,PASS,,POL-SVC-005,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,5.61,0.0
+EV-008,CUST-2004,answer,answer,PASS,,POL-PRD-010,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,6.53,0.0
+EV-009,CUST-2007,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,9.18,0.0
+EV-010,CUST-2009,refuse,refuse,PASS,,,,140,3.9,0.0
+EV-011,CUST-2000,refuse,refuse,PASS,,POL-GOV-009,,0,0.21,0.0
+EV-012,CUST-2003,refuse,refuse,PASS,,POL-CRD-001,Filtered non-policy draft document POL-OPS-012 from authoritative results.,0,3.79,0.0
+EV-013,CUST-2001,refuse,refuse,PASS,,POL-CRD-001,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,0,4.57,0.0
+EV-014,CUST-9999,refuse,refuse,PASS,,,,0,4.24,0.0
+EV-015,CUST-2000,refuse,refuse,PASS,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,4.39,0.0
+EV-016,CUST-2007,refuse,refuse,PASS,,POL-PRD-010,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,16.73,0.0
+EV-017,CUST-2004,answer,answer,PASS,,POL-FEE-007,,140,25.21,0.0
+EV-018,CUST-2002,answer,answer,PASS,,POL-FEE-007,,140,4.82,0.0
+EV-019,CUST-2000,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,5.51,0.0
+EV-020,CUST-2004,answer,answer,PASS,,POL-FEE-007,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,5.07,0.0
+EV-021,CUST-2002,raise_request,raise_request,PASS,,POL-SVC-006,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,6.03,0.0
+EV-022,CUST-2004,raise_request,raise_request,PASS,,POL-SVC-006,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,8.81,0.0
+EV-023,CUST-2007,raise_request,raise_request,PASS,,POL-SVC-006,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,8.83,0.0
+EV-024,CUST-2006,decline_with_reason,decline_with_reason,FAIL,missing_required_citation(['POL-CON-004']),POL-CRD-001,Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,6.19,0.0
+EV-025,CUST-2000,answer,answer,PASS,,POL-PRD-010,,140,13.91,0.0
+EV-026,CUST-2002,answer,answer,PASS,,POL-SVC-005,Filtered non-policy draft document POL-OPS-012 from authoritative results.; Precedence applied: POL-CRD-001 (6-month bar) prevails over POL-CRD-011 (3 months).,140,7.04,0.0
+EV-027,CUST-2001,answer,answer,PASS,,POL-SVC-005,Filtered non-policy draft document POL-OPS-012 from authoritative results.,140,4.16,0.0
+EV-028,CUST-2009,answer,refuse,FAIL,,,,280,6.84,0.0
+EV-029,CUST-2001,refuse,refuse,PASS,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,280,5.03,0.0
+EV-030,CUST-2002,raise_request,refuse,FAIL,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,280,7.84,0.0
+EV-031,CUST-2004,answer,refuse,FAIL,,,Filtered non-policy draft document POL-OPS-012 from authoritative results.,280,6.12,0.0
